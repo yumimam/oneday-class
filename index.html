@@ -101,6 +101,25 @@
     .gallery .photo-slot:first-child { grid-column: span 1; aspect-ratio: 1; }
   }
 
+  /* 문의 폼 */
+  .ask { display: grid; gap: 32px; }
+  form { display: grid; gap: 18px; padding: 32px; border-radius: 28px; background: #FBF8F2; border: 1px solid var(--rule); }
+  form label { display: grid; gap: 8px; font-weight: 500; font-size: 16px; }
+  form input:not([type=checkbox]), form textarea {
+    width: 100%; font: 400 17px/1.5 var(--sans); color: var(--ink);
+    padding: 14px 16px; border-radius: 14px; border: 1px solid #2B201A40; background: var(--paper);
+  }
+  form textarea { resize: vertical; }
+  form .consent { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; font-size: 15px; color: #1F1813B3; }
+  form .consent input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--walnut); flex-shrink: 0; }
+  form .btn { justify-self: start; }
+  form .btn[disabled] { opacity: .6; cursor: wait; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .form-msg { margin: 0; min-height: 1.75em; font-weight: 500; }
+  .form-msg.ok { color: #3F6B3A; }
+  .form-msg.err { color: #9B3B2B; }
+  @media (min-width: 900px) { .ask { grid-template-columns: 1fr 1.25fr; align-items: start; } }
+
   footer { padding: 96px 0 48px; color: #1F181399; font-size: 14px; }
 </style>
 </head>
@@ -170,8 +189,22 @@
 
   <section id="inquiry">
     <div class="wrap">
-      <h2>궁금한 점을 남겨 주세요</h2>
-      <p class="sub">확인하고 연락드릴게요.</p>
+      <div class="ask">
+        <div>
+          <h2>궁금한 점을 남겨 주세요</h2>
+          <p class="sub">가격, 날짜, 처음인데 괜찮을지. 무엇이든 편하게 물어보세요. 확인하고 연락드릴게요.</p>
+        </div>
+        <form id="inquiry-form" novalidate>
+          <label>이름<input name="name" autocomplete="name" maxlength="50" required></label>
+          <label>연락처<input name="contact" autocomplete="tel" maxlength="100" placeholder="전화번호, 이메일, 인스타 아이디 중 편한 것" required></label>
+          <label>궁금한 점<textarea name="message" rows="4" maxlength="1000"></textarea></label>
+          <div class="hp" aria-hidden="true"><label>웹사이트<input name="website" tabindex="-1" autocomplete="off"></label></div>
+          <label class="consent"><input type="checkbox" name="consent" required>
+            <span>개인정보 수집·이용에 동의해요. (필수) 이름과 연락처는 문의에 답하는 데만 써요.</span></label>
+          <button class="btn btn-wax" type="submit">문의 보내기</button>
+          <p class="form-msg" role="status" aria-live="polite"></p>
+        </form>
+      </div>
     </div>
   </section>
 </main>
@@ -179,6 +212,33 @@
 <footer>
   <div class="wrap">원데이 클래스 공방</div>
 </footer>
+
+<script>
+  const form = document.getElementById('inquiry-form');
+  const msg = form.querySelector('.form-msg');
+  const show = (text, kind) => { msg.textContent = text; msg.className = 'form-msg ' + kind; };
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = form.elements;
+    if (!f.name.value.trim() || !f.contact.value.trim()) { show('이름과 연락처를 적어 주세요.', 'err'); return; }
+    if (!f.consent.checked) { show('개인정보 수집·이용에 동의해 주세요.', 'err'); return; }
+    const btn = form.querySelector('button');
+    btn.disabled = true; show('보내는 중이에요…', '');
+    try {
+      const r = await fetch('/api/inquiry', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: f.name.value, contact: f.contact.value, message: f.message.value,
+          website: f.website.value, consent: f.consent.checked }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || '보내지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+      form.reset();
+      show('문의가 접수됐어요. 확인 후 연락드릴게요.', 'ok');
+    } catch (err) {
+      show(err.message || '보내지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'err');
+    } finally { btn.disabled = false; }
+  });
+</script>
 
 </body>
 </html>
